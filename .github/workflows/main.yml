@@ -1,0 +1,49 @@
+name: Compilar Downeezer iOS (.ipa)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Preparar y compilar Downeezer.app (sin firma)
+        run: |
+          if [ -f "Downeezer-iOS.zip" ] && [ ! -f "project.yml" ] && [ ! -f "Downeezer-iOS/project.yml" ]; then
+            unzip -o Downeezer-iOS.zip
+          fi
+          if [ -f "Downeezer-iOS/project.yml" ]; then
+            cd Downeezer-iOS
+          fi
+          if [ ! -f "project.yml" ]; then
+            echo "ERROR: No se encontró project.yml. Sube Downeezer-iOS.zip o su contenido a la pestaña Code."
+            exit 1
+          fi
+          xcodegen generate
+          xcodebuild \
+            -project Downeezer.xcodeproj \
+            -scheme Downeezer \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/Downeezer.app Payload/
+          zip -r "$GITHUB_WORKSPACE/Downeezer.ipa" Payload
+
+      - name: Subir artefacto Downeezer.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Downeezer-iOS-IPA
+          path: Downeezer.ipa
